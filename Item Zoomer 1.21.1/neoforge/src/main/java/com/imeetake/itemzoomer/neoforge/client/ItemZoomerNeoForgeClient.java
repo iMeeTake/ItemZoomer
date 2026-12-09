@@ -4,7 +4,7 @@ import com.imeetake.itemzoomer.ItemZoomer;
 import com.imeetake.itemzoomer.render.ZoomedItemRenderer;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
-import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -37,7 +37,8 @@ public class ItemZoomerNeoForgeClient {
 
     @SubscribeEvent
     public static void onKeyPress(ScreenEvent.KeyPressed.Post event) {
-        if (toggleKey != null && toggleKey.matches(event.getKeyCode(), event.getScanCode())) {
+        if (toggleKey != null && toggleKey.matches(event.getKeyCode(), event.getScanCode())
+                && matchesToggleModifier(event.getModifiers())) {
             if (!toggleKeyDown && event.getScreen() instanceof AbstractContainerScreen<?> containerScreen && shouldHandleToggle(containerScreen)) {
                 toggleKeyDown = true;
                 ItemZoomer.toggle();
@@ -46,7 +47,7 @@ public class ItemZoomerNeoForgeClient {
     }
 
     @SubscribeEvent
-    public static void onKeyRelease(ScreenEvent.KeyReleased.Post event) {
+    public static void onKeyRelease(ScreenEvent.KeyReleased.Pre event) {
         if (toggleKey != null && toggleKey.matches(event.getKeyCode(), event.getScanCode())) {
             toggleKeyDown = false;
         }
@@ -65,7 +66,14 @@ public class ItemZoomerNeoForgeClient {
     }
 
     private static boolean shouldHandleToggle(AbstractContainerScreen<?> screen) {
-        return !(screen.getFocused() instanceof EditBox);
+        return !ItemZoomer.isTypingInTextField(screen);
+    }
+
+    private static boolean matchesToggleModifier(int modifiers) {
+        boolean controlDown = Screen.hasControlDown() || (modifiers & GLFW.GLFW_MOD_CONTROL) != 0;
+        boolean altDown = Screen.hasAltDown() || (modifiers & GLFW.GLFW_MOD_ALT) != 0;
+        boolean shiftDown = Screen.hasShiftDown() || (modifiers & GLFW.GLFW_MOD_SHIFT) != 0;
+        return ItemZoomer.matchesToggleModifier(controlDown, altDown, shiftDown);
     }
 
     @EventBusSubscriber(modid = ItemZoomer.MOD_ID, value = Dist.CLIENT, bus = EventBusSubscriber.Bus.MOD)

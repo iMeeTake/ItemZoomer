@@ -1,0 +1,12 @@
+{
+    "required": true,
+    "package": "com.imeetake.itemzoomer.fabric.mixin",
+    "compatibilityLevel": "JAVA_25",
+    "minVersion": "0.8",
+    "client": [
+        "KeyboardHandlerMixin"
+    ],
+    "injectors": {
+        "defaultRequire": 1
+    }
+}

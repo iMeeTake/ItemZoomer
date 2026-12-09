@@ -7,6 +7,9 @@
     "text.autoconfig.itemzoomer.option.enabled": "启用",
     "text.autoconfig.itemzoomer.option.enabled.@Tooltip": "启用或禁用本模组",
 
+    "text.autoconfig.itemzoomer.option.toggleKeyModifier": "开关快捷键修饰键",
+    "text.autoconfig.itemzoomer.option.toggleKeyModifier.@Tooltip": "与开关快捷键配合使用的修饰键（默认：Ctrl + Z）",
+
     "text.autoconfig.itemzoomer.option.itemSizePercent": "物品大小（%）",
     "text.autoconfig.itemzoomer.option.itemSizePercent.@Tooltip": "放大预览中物品的尺寸倍率（50-150%）",
     "text.autoconfig.itemzoomer.option.itemSizePercent.value": "%s%%",
@@ -31,12 +34,27 @@
     "text.autoconfig.itemzoomer.option.infoDelaySeconds.@Tooltip": "显示物品信息前的延迟",
     "text.autoconfig.itemzoomer.option.infoDelaySeconds.value": "%s 秒",
 
+    "text.autoconfig.itemzoomer.option.fitItemInfoToScreen": "自动适配信息高度",
+    "text.autoconfig.itemzoomer.option.fitItemInfoToScreen.@Tooltip": "当物品信息过高时自动缩小文字以适应屏幕，而不是隐藏后续描述",
+
+    "text.autoconfig.itemzoomer.option.minItemInfoScalePercent": "最小信息缩放（%）",
+    "text.autoconfig.itemzoomer.option.minItemInfoScalePercent.@Tooltip": "适配长文本时的最小缩放比例（25-100%）。若仍无法完整显示，则仅显示名称和附魔",
+    "text.autoconfig.itemzoomer.option.minItemInfoScalePercent.value": "%s%%",
+
     "text.autoconfig.itemzoomer.option.favoritesOverlap": "收藏列表层级",
     "text.autoconfig.itemzoomer.option.favoritesOverlap.@Tooltip": "放大预览位于配方查看器（JEI/EMI/REI）的物品列表或收藏列表之上时的表现：绘制在列表上方、绘制在列表下方，或在会遮挡列表时隐藏放大预览。提示框始终显示在最上层。",
+
+    "text.autoconfig.itemzoomer.option.hideWhileHoldingItem": "光标持有物品时隐藏",
+    "text.autoconfig.itemzoomer.option.hideWhileHoldingItem.@Tooltip": "当鼠标光标上拿着物品时隐藏放大预览",
 
     "text.autoconfig.itemzoomer.enum.favoritesoverlap.above": "列表上方",
     "text.autoconfig.itemzoomer.enum.favoritesoverlap.below": "列表下方",
     "text.autoconfig.itemzoomer.enum.favoritesoverlap.hide": "遮挡列表时隐藏",
+
+    "text.autoconfig.itemzoomer.enum.togglekeymodifier.none": "无",
+    "text.autoconfig.itemzoomer.enum.togglekeymodifier.ctrl": "Ctrl",
+    "text.autoconfig.itemzoomer.enum.togglekeymodifier.alt": "Alt",
+    "text.autoconfig.itemzoomer.enum.togglekeymodifier.shift": "Shift",
 
     "text.autoconfig.itemzoomer.enum.appearanimation.none": "无",
     "text.autoconfig.itemzoomer.enum.appearanimation.fade": "淡入",

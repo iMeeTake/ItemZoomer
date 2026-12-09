@@ -25,6 +25,9 @@ public class ItemZoomerConfig implements ConfigData {
     public boolean enabled = true;
 
     @ConfigEntry.Gui.Tooltip
+    public ToggleKeyModifier toggleKeyModifier = ToggleKeyModifier.CTRL;
+
+    @ConfigEntry.Gui.Tooltip
     public AppearAnimation appearAnimation = AppearAnimation.FADE;
 
     @ConfigEntry.Gui.Tooltip
@@ -46,7 +49,17 @@ public class ItemZoomerConfig implements ConfigData {
     public int infoDelaySeconds = 2;
 
     @ConfigEntry.Gui.Tooltip
+    public boolean fitItemInfoToScreen = true;
+
+    @ConfigEntry.Gui.Tooltip
+    @ConfigEntry.BoundedDiscrete(min = 25, max = 100)
+    public int minItemInfoScalePercent = 50;
+
+    @ConfigEntry.Gui.Tooltip
     public FavoritesOverlap favoritesOverlap = FavoritesOverlap.HIDE;
+
+    @ConfigEntry.Gui.Tooltip
+    public boolean hideWhileHoldingItem = true;
 
     public void toggleEnabled() {
         this.enabled = !this.enabled;
@@ -58,6 +71,11 @@ public class ItemZoomerConfig implements ConfigData {
         appearDelayMs = clamp(appearDelayMs, 0, 1000);
         itemSizePercent = clamp(itemSizePercent, 50, 150);
         infoDelaySeconds = clamp(infoDelaySeconds, 0, 10);
+        minItemInfoScalePercent = clamp(minItemInfoScalePercent, 25, 100);
+
+        if (toggleKeyModifier == null) {
+            toggleKeyModifier = ToggleKeyModifier.CTRL;
+        }
 
         if (appearAnimation == null) {
             appearAnimation = AppearAnimation.FADE;
@@ -74,6 +92,22 @@ public class ItemZoomerConfig implements ConfigData {
 
     private static int clamp(int value, int min, int max) {
         return Math.max(min, Math.min(max, value));
+    }
+
+    public enum ToggleKeyModifier {
+        NONE,
+        CTRL,
+        ALT,
+        SHIFT;
+
+        public boolean matches(boolean controlDown, boolean altDown, boolean shiftDown) {
+            return switch (this) {
+                case NONE -> true;
+                case CTRL -> controlDown && !altDown && !shiftDown;
+                case ALT -> altDown && !controlDown && !shiftDown;
+                case SHIFT -> shiftDown && !controlDown && !altDown;
+            };
+        }
     }
 
     public enum AppearAnimation {

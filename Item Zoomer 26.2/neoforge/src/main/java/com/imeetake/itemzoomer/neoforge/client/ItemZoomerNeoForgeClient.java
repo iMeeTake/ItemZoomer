@@ -3,7 +3,6 @@ package com.imeetake.itemzoomer.neoforge.client;
 import com.imeetake.itemzoomer.ItemZoomer;
 import com.imeetake.itemzoomer.neoforge.ItemZoomerNeoForge;
 import com.imeetake.itemzoomer.render.ZoomedItemRenderer;
-import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.input.KeyEvent;
 import net.neoforged.api.distmarker.Dist;
@@ -35,7 +34,7 @@ public class ItemZoomerNeoForgeClient {
     @SubscribeEvent
     public static void onKeyPress(ScreenEvent.KeyPressed.Post event) {
         KeyEvent keyEvent = event.getKeyEvent();
-        if (ItemZoomerNeoForge.ClientInit.matchesToggle(keyEvent)) {
+        if (ItemZoomerNeoForge.ClientInit.matchesToggle(keyEvent) && matchesToggleModifier(keyEvent)) {
             if (!toggleKeyDown && event.getScreen() instanceof AbstractContainerScreen<?> containerScreen && shouldHandleToggle(containerScreen)) {
                 toggleKeyDown = true;
                 ItemZoomer.toggle();
@@ -44,7 +43,7 @@ public class ItemZoomerNeoForgeClient {
     }
 
     @SubscribeEvent
-    public static void onKeyRelease(ScreenEvent.KeyReleased.Post event) {
+    public static void onKeyRelease(ScreenEvent.KeyReleased.Pre event) {
         KeyEvent keyEvent = event.getKeyEvent();
         if (ItemZoomerNeoForge.ClientInit.matchesToggle(keyEvent)) {
             toggleKeyDown = false;
@@ -64,6 +63,11 @@ public class ItemZoomerNeoForgeClient {
     }
 
     private static boolean shouldHandleToggle(AbstractContainerScreen<?> screen) {
-        return !(screen.getFocused() instanceof EditBox);
+        return !ItemZoomer.isTypingInTextField(screen);
+    }
+
+    private static boolean matchesToggleModifier(KeyEvent keyEvent) {
+        boolean controlDown = keyEvent.hasControlDown() || keyEvent.hasControlDownWithQuirk();
+        return ItemZoomer.matchesToggleModifier(controlDown, keyEvent.hasAltDown(), keyEvent.hasShiftDown());
     }
 }

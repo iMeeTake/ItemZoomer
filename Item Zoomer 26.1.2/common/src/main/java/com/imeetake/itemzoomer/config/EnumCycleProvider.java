@@ -10,6 +10,7 @@ import net.minecraft.network.chat.Component;
 import java.lang.reflect.Field;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 
 public class EnumCycleProvider implements GuiProvider {
 
@@ -37,8 +38,8 @@ public class EnumCycleProvider implements GuiProvider {
             });
 
             selectorBuilder.setNameProvider(value -> {
-                String enumName = ((Enum<?>) value).name().toLowerCase();
-                String className = field.getType().getSimpleName().toLowerCase();
+                String enumName = ((Enum<?>) value).name().toLowerCase(Locale.ROOT);
+                String className = field.getType().getSimpleName().toLowerCase(Locale.ROOT);
                 return Component.translatable("text.autoconfig.itemzoomer.enum." + className + "." + enumName);
             });
 

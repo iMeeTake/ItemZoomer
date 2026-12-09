@@ -57,3 +57,6 @@ side = "CLIENT"
 
 [[mixins]]
 config = "itemzoomer.mixins.json"
+
+[[mixins]]
+config = "itemzoomer-neoforge.mixins.json"

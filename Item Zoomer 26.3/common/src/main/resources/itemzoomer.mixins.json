@@ -6,8 +6,11 @@
     "client": [
         "AbstractContainerScreenMixin",
         "AbstractRecipeBookScreenMixin",
+        "CreativeModeInventoryScreenAccessor",
+        "RecipeBookComponentAccessor",
         "GuiGraphicsAccessor",
         "ItemTooltipCaptureMixin",
+        "TooltipFromItemCaptureMixin",
         "PictureInPictureRendererAccessor",
         "PictureInPictureRendererMixin",
         "JeiBookmarkOverlayMixin",

@@ -7,6 +7,9 @@
     "text.autoconfig.itemzoomer.option.enabled": "Включён",
     "text.autoconfig.itemzoomer.option.enabled.@Tooltip": "Включить или выключить мод",
 
+    "text.autoconfig.itemzoomer.option.toggleKeyModifier": "Модификатор клавиши",
+    "text.autoconfig.itemzoomer.option.toggleKeyModifier.@Tooltip": "Клавиша-модификатор для переключения мода вместе с основной клавишей (по умолчанию: Ctrl + Z)",
+
     "text.autoconfig.itemzoomer.option.itemSizePercent": "Размер предмета (%)",
     "text.autoconfig.itemzoomer.option.itemSizePercent.@Tooltip": "Множитель размера превью предмета (50-150%)",
     "text.autoconfig.itemzoomer.option.itemSizePercent.value": "%s%%",
@@ -31,12 +34,27 @@
     "text.autoconfig.itemzoomer.option.infoDelaySeconds.@Tooltip": "Задержка перед показом информации",
     "text.autoconfig.itemzoomer.option.infoDelaySeconds.value": "%s с",
 
+    "text.autoconfig.itemzoomer.option.fitItemInfoToScreen": "Вмещать описание на экран",
+    "text.autoconfig.itemzoomer.option.fitItemInfoToScreen.@Tooltip": "Уменьшать текст информации, если он не помещается по высоте, вместо скрытия строк описания",
+
+    "text.autoconfig.itemzoomer.option.minItemInfoScalePercent": "Мин. масштаб текста (%)",
+    "text.autoconfig.itemzoomer.option.minItemInfoScalePercent.@Tooltip": "Минимальный масштаб текста при подгонке длинного описания (25-100%). Если текст всё равно не влезает, показываются только название и зачарования",
+    "text.autoconfig.itemzoomer.option.minItemInfoScalePercent.value": "%s%%",
+
     "text.autoconfig.itemzoomer.option.favoritesOverlap": "Слой относительно списка",
     "text.autoconfig.itemzoomer.option.favoritesOverlap.@Tooltip": "Как ведёт себя зум поверх списка предметов/избранного просмотрщика рецептов (JEI/REI): рисовать поверх, рисовать под, или скрывать зум при перекрытии списка. Подсказки всегда остаются сверху.",
+
+    "text.autoconfig.itemzoomer.option.hideWhileHoldingItem": "Скрывать при переносе предмета",
+    "text.autoconfig.itemzoomer.option.hideWhileHoldingItem.@Tooltip": "Скрывать превью, пока на курсоре взят предмет",
 
     "text.autoconfig.itemzoomer.enum.favoritesoverlap.above": "Поверх списка",
     "text.autoconfig.itemzoomer.enum.favoritesoverlap.below": "Под списком",
     "text.autoconfig.itemzoomer.enum.favoritesoverlap.hide": "Скрывать при перекрытии списка",
+
+    "text.autoconfig.itemzoomer.enum.togglekeymodifier.none": "Нет",
+    "text.autoconfig.itemzoomer.enum.togglekeymodifier.ctrl": "Ctrl",
+    "text.autoconfig.itemzoomer.enum.togglekeymodifier.alt": "Alt",
+    "text.autoconfig.itemzoomer.enum.togglekeymodifier.shift": "Shift",
 
     "text.autoconfig.itemzoomer.enum.appearanimation.none": "Нет",
     "text.autoconfig.itemzoomer.enum.appearanimation.fade": "Затухание",

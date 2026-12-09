@@ -7,6 +7,9 @@
     "text.autoconfig.itemzoomer.option.enabled": "Enabled",
     "text.autoconfig.itemzoomer.option.enabled.@Tooltip": "Enable or disable the mod",
 
+    "text.autoconfig.itemzoomer.option.toggleKeyModifier": "Toggle Key Modifier",
+    "text.autoconfig.itemzoomer.option.toggleKeyModifier.@Tooltip": "Modifier key required together with the toggle keybinding (default: Ctrl + Z)",
+
     "text.autoconfig.itemzoomer.option.itemSizePercent": "Item Size (%)",
     "text.autoconfig.itemzoomer.option.itemSizePercent.@Tooltip": "Size multiplier for the item preview (50-150%)",
     "text.autoconfig.itemzoomer.option.itemSizePercent.value": "%s%%",
@@ -31,12 +34,27 @@
     "text.autoconfig.itemzoomer.option.infoDelaySeconds.@Tooltip": "Delay before showing item info",
     "text.autoconfig.itemzoomer.option.infoDelaySeconds.value": "%s s",
 
+    "text.autoconfig.itemzoomer.option.fitItemInfoToScreen": "Fit Item Info",
+    "text.autoconfig.itemzoomer.option.fitItemInfoToScreen.@Tooltip": "Shrink item info text when it is too tall so the full tooltip fits on screen instead of hiding lines",
+
+    "text.autoconfig.itemzoomer.option.minItemInfoScalePercent": "Minimum Info Scale (%)",
+    "text.autoconfig.itemzoomer.option.minItemInfoScalePercent.@Tooltip": "Minimum text scale when fitting tall item info on screen (25-100%). Falls back to name and enchantments if it still does not fit",
+    "text.autoconfig.itemzoomer.option.minItemInfoScalePercent.value": "%s%%",
+
     "text.autoconfig.itemzoomer.option.favoritesOverlap": "Favorites List Layer",
     "text.autoconfig.itemzoomer.option.favoritesOverlap.@Tooltip": "How the zoom behaves over a recipe viewer's item/favorites list (JEI/REI): draw above it, draw below it, or hide the zoom when it would overlap the list. Tooltips always stay on top.",
+
+    "text.autoconfig.itemzoomer.option.hideWhileHoldingItem": "Hide While Holding Item",
+    "text.autoconfig.itemzoomer.option.hideWhileHoldingItem.@Tooltip": "Hide the zoom preview while holding an item on the cursor",
 
     "text.autoconfig.itemzoomer.enum.favoritesoverlap.above": "Above list",
     "text.autoconfig.itemzoomer.enum.favoritesoverlap.below": "Below list",
     "text.autoconfig.itemzoomer.enum.favoritesoverlap.hide": "Hide if it overlaps the list",
+
+    "text.autoconfig.itemzoomer.enum.togglekeymodifier.none": "None",
+    "text.autoconfig.itemzoomer.enum.togglekeymodifier.ctrl": "Ctrl",
+    "text.autoconfig.itemzoomer.enum.togglekeymodifier.alt": "Alt",
+    "text.autoconfig.itemzoomer.enum.togglekeymodifier.shift": "Shift",
 
     "text.autoconfig.itemzoomer.enum.appearanimation.none": "None",
     "text.autoconfig.itemzoomer.enum.appearanimation.fade": "Fade",

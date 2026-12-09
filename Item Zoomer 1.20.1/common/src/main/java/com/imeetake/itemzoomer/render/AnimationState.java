@@ -42,7 +42,19 @@ public class AnimationState {
 
         if (present) {
             Object nextIdentity = renderIdentity != null ? renderIdentity : liveStack.getItem();
-            if (!hasTimeline || !Objects.equals(currentRenderIdentity, nextIdentity)) {
+            boolean sameIdentity = Objects.equals(currentRenderIdentity, nextIdentity);
+            if (!hasTimeline) {
+                currentRenderIdentity = nextIdentity;
+                if (sameIdentity && appearProgress > VISIBLE_EPSILON) {
+                    double appearDelaySec = (hasAppearAnimation && appearDelayMs > 0) ? appearDelayMs / 1000.0 : 0.0;
+                    animationStartTime = now - appearDelaySec;
+                    textProgress = 0f;
+                } else {
+                    animationStartTime = now;
+                    appearProgress = 0f;
+                    textProgress = 0f;
+                }
+            } else if (!sameIdentity) {
                 currentRenderIdentity = nextIdentity;
                 animationStartTime = now;
                 appearProgress = 0f;
@@ -73,7 +85,12 @@ public class AnimationState {
             currentStack = ItemStack.EMPTY;
             currentRenderIdentity = null;
             animationStartTime = 0;
+            textProgress = 0f;
         }
+    }
+
+    public void dismiss() {
+        hasTimeline = false;
     }
 
     public void reset() {
@@ -111,7 +128,7 @@ public class AnimationState {
     }
 
     public float getIdleAnimationTime() {
-        if (!hasTimeline) return 0f;
+        if (currentStack.isEmpty() || animationStartTime <= 0) return 0f;
         double elapsed = Blaze3D.getTime() - animationStartTime;
         double appearDelaySec = (hasAppearAnimation && appearDelayMs > 0) ? appearDelayMs / 1000.0 : 0.0;
         double t = elapsed - appearDelaySec;

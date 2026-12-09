@@ -9,6 +9,7 @@ import com.imeetake.itemzoomer.config.ItemZoomerConfig;
 import com.imeetake.itemzoomer.mixin.GuiGraphicsAccessor;
 import com.imeetake.itemzoomer.mixin.GuiRenderStateAccessor;
 import com.mojang.logging.LogUtils;
+import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -19,6 +20,7 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.item.TrackingItemStackRenderState;
+import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.ARGB;
@@ -28,10 +30,13 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.world.phys.AABB;
 import org.slf4j.Logger;
 
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -40,6 +45,7 @@ public class ZoomedItemRenderer {
 
     private static final int PADDING = 5;
     private static final int BASE_SIZE = 115;
+    private static final int TEXT_GAP = 12;
     private static final float BACKING_SCREEN_SIZE_SCALE = 0.95f;
     private static final float MAX_IDLE_SCALE = 1.02f;
     private static final ModelFootprint NORMAL_MODEL_FOOTPRINT = new ModelFootprint(-0.5f, -0.5f, 0.5f, 0.5f);
@@ -48,6 +54,7 @@ public class ZoomedItemRenderer {
     private static final Set<String> LOGGED_RENDER_FAILURES = ConcurrentHashMap.newKeySet();
     private static boolean renderedThisFrame = false;
     private static Item currentZoomItem = null;
+    private static CachedInfoLayout cachedInfoLayout = null;
 
     public static void beginFrame() {
         animationState.beginFrame();
@@ -74,6 +81,9 @@ public class ZoomedItemRenderer {
     }
 
     private static boolean overlapsExclusion(int x, int y, int width, int height) {
+        if (width <= 0 || height <= 0) {
+            return false;
+        }
         for (Rect2i b : HoveredStackProviderRegistry.getExclusionBounds()) {
             if (b == null || b.getWidth() <= 0 || b.getHeight() <= 0) continue;
             if (x < b.getX() + b.getWidth() && x + width > b.getX()
@@ -95,6 +105,7 @@ public class ZoomedItemRenderer {
     private static void doRender0(GuiGraphics graphics, Screen screen, int mouseX, int mouseY) {
         if (!ItemZoomer.isEnabled()) {
             animationState.reset();
+            clearInfoLayoutCache();
             return;
         }
 
@@ -109,32 +120,43 @@ public class ZoomedItemRenderer {
         AbstractContainerScreen<?> containerScreen = screen instanceof AbstractContainerScreen<?> currentScreen ? currentScreen : null;
 
         ItemStack liveStack = null;
+        boolean suppressedByCarriedItem = config.hideWhileHoldingItem && isHoldingCursorItem(containerScreen);
 
-        if (accessor != null) {
-            Slot hoveredSlot = accessor.itemzoomer$getHoveredSlot();
-            if (hoveredSlot != null && hoveredSlot.hasItem()) {
-                liveStack = hoveredSlot.getItem();
+        if (suppressedByCarriedItem) {
+            animationState.dismiss();
+        } else {
+            if (accessor != null) {
+                Slot hoveredSlot = accessor.itemzoomer$getHoveredSlot();
+                if (hoveredSlot != null && hoveredSlot.hasItem()) {
+                    ItemStack slotStack = hoveredSlot.getItem();
+                    if (!slotStack.isEmpty()) {
+                        liveStack = slotStack;
+                        TooltipStackCapture.markDirectHover();
+                    }
+                }
             }
-        }
 
-        if (liveStack == null || liveStack.isEmpty()) {
-            ItemStack compatStack = HoveredStackProviderRegistry.getHoveredStack(mouseX, mouseY);
-            if (compatStack != null && !compatStack.isEmpty()) {
-                liveStack = compatStack;
+            if (liveStack == null || liveStack.isEmpty()) {
+                ItemStack compatStack = HoveredStackProviderRegistry.getHoveredStack(mouseX, mouseY);
+                if (compatStack != null && !compatStack.isEmpty()) {
+                    liveStack = compatStack;
+                    TooltipStackCapture.markDirectHover();
+                }
             }
-        }
 
-        if ((liveStack == null || liveStack.isEmpty()) && accessor != null) {
-            ItemStack tooltipStack = TooltipStackCapture.previousFrameStack();
-            if (tooltipStack != null && !tooltipStack.isEmpty()) {
-                liveStack = tooltipStack;
+            if ((liveStack == null || liveStack.isEmpty()) && accessor != null
+                    && !TooltipStackCapture.previousFrameHadDirectHover()) {
+                ItemStack tooltipStack = TooltipStackCapture.previousFrameStack();
+                if (tooltipStack != null && !tooltipStack.isEmpty()) {
+                    liveStack = tooltipStack;
+                }
             }
-        }
 
-        if (liveStack != null && !liveStack.isEmpty()
-                && containerScreen != null && accessor != null
-                && isLeftSideBlocked(containerScreen, accessor)) {
-            liveStack = null;
+            if (liveStack != null && !liveStack.isEmpty()
+                    && containerScreen != null && accessor != null
+                    && isLeftSideBlocked(containerScreen, accessor)) {
+                liveStack = null;
+            }
         }
 
         Minecraft mc = Minecraft.getInstance();
@@ -152,6 +174,7 @@ public class ZoomedItemRenderer {
 
         ItemStack stack = animationState.getRenderStack();
         if (stack == null || stack.isEmpty()) {
+            clearInfoLayoutCache();
             return;
         }
         currentZoomItem = stack.getItem();
@@ -213,11 +236,30 @@ public class ZoomedItemRenderer {
 
         float visualWidth = itemSize * horizontalFootprint;
         float visualHeight = itemSize * verticalFootprint;
+        int infoWidth = (int) Math.ceil(visualWidth);
+        int maxWidth = Math.max(1, Math.min(Math.max(infoWidth, 100), Math.max(32, availableWidth)));
+        int screenHeight = mc.getWindow().getGuiScaledHeight();
+
+        InfoLayout infoLayout;
+        if (config.showItemInfo) {
+            infoLayout = getOrBuildInfoLayout(mc, stack, maxWidth, visualHeight, centerY, screenHeight, config);
+        } else {
+            clearInfoLayoutCache();
+            infoLayout = null;
+        }
+
+        if (infoLayout != null && infoLayout.groupCentered()) {
+            float groupHeight = visualHeight + TEXT_GAP + infoLayout.height();
+            float groupTop = centerY - groupHeight / 2.0f;
+            float maxGroupTop = Math.max(PADDING, screenHeight - PADDING - groupHeight);
+            groupTop = Math.max(PADDING, Math.min(groupTop, maxGroupTop));
+            centerY = groupTop + visualHeight / 2.0f;
+        }
+
         float itemX = centerX - (visualWidth / 2.0f);
         float itemY = centerY - (visualHeight / 2.0f);
         float textX = itemX;
-        int textGap = 12;
-        float textY = itemY + visualHeight + textGap;
+        float textY = itemY + visualHeight + TEXT_GAP;
 
         float eased = easeOutCubic(progress);
         float alpha = 1.0f;
@@ -232,7 +274,7 @@ public class ZoomedItemRenderer {
             case SLIDE_RIGHT -> {
                 float distanceToGui = guiLeft - itemX + PADDING;
                 offsetX = (1 - eased) * distanceToGui;
-                scissor = new ScreenRectangle(0, 0, guiLeft, mc.getWindow().getGuiScaledHeight());
+                scissor = new ScreenRectangle(0, 0, guiLeft, screenHeight);
             }
             case SLIDE_TOP -> offsetY = (1 - eased) * -visualHeight;
             case SLIDE_BOTTOM -> offsetY = (1 - eased) * visualHeight;
@@ -264,10 +306,15 @@ public class ZoomedItemRenderer {
         boolean showInfo = config.showItemInfo && animationState.shouldShowInfo();
         float textAlpha = showInfo ? easeOutCubic(animationState.getTextProgress()) : 0;
 
-        if (config.favoritesOverlap == ItemZoomerConfig.FavoritesOverlap.HIDE
-                && overlapsExclusion((int) (itemX + offsetX), (int) (itemY + offsetY),
-                        (int) Math.ceil(visualWidth), (int) Math.ceil(visualHeight))) {
-            return;
+        if (config.favoritesOverlap == ItemZoomerConfig.FavoritesOverlap.HIDE) {
+            boolean itemOverlaps = overlapsExclusion((int) (itemX + offsetX), (int) (itemY + offsetY),
+                    (int) Math.ceil(visualWidth), (int) Math.ceil(visualHeight));
+            boolean textOverlaps = showInfo && infoLayout != null
+                    && overlapsExclusion((int) (centerX - infoLayout.maxWidth() / 2.0f + offsetX), (int) finalTextY,
+                            infoLayout.maxWidth(), infoLayout.height());
+            if (itemOverlaps || textOverlaps) {
+                return;
+            }
         }
 
         GuiRenderState guiRenderState = ((GuiGraphicsAccessor) graphics).itemzoomer$getGuiRenderState();
@@ -291,11 +338,27 @@ public class ZoomedItemRenderer {
 
         ((GuiRenderStateAccessor) guiRenderState).itemzoomer$submitPictureInPicture(state);
 
-        renderItemCount(graphics, mc, stack, itemX + offsetX, itemY + offsetY, visualWidth, visualHeight, alpha);
-
-        if (showInfo && textAlpha > 0) {
-            renderItemInfo(graphics, mc, stack, finalTextX, finalTextY, (int) Math.ceil(visualWidth), textAlpha * alpha);
+        if (scissor != null) {
+            graphics.enableScissor(0, 0, guiLeft, screenHeight);
         }
+        try {
+            renderItemCount(graphics, mc, stack, itemX + offsetX, itemY + offsetY, visualWidth, visualHeight, alpha);
+
+            if (showInfo && textAlpha > 0 && infoLayout != null) {
+                renderItemInfo(graphics, mc, infoLayout, finalTextX, finalTextY, infoWidth, textAlpha * alpha);
+            }
+        } finally {
+            if (scissor != null) {
+                graphics.disableScissor();
+            }
+        }
+    }
+
+    private static boolean isHoldingCursorItem(AbstractContainerScreen<?> screen) {
+        if (screen == null || screen.getMenu() == null) {
+            return false;
+        }
+        return !screen.getMenu().getCarried().isEmpty();
     }
 
     private static boolean isLeftSideBlocked(AbstractContainerScreen<?> screen, ContainerScreenAccessor accessor) {
@@ -355,46 +418,168 @@ public class ZoomedItemRenderer {
         graphics.drawString(font, text, (int) textX, (int) textY, color, true);
     }
 
-    private static void renderItemInfo(GuiGraphics graphics, Minecraft mc, ItemStack stack,
-                                       float x, float y, int itemInfoWidth, float alpha) {
-        if (alpha <= 0) return;
+    private static InfoLayout getOrBuildInfoLayout(Minecraft mc, ItemStack stack, int maxWidth, float itemVisualHeight,
+                                                   float anchorCenterY, int screenHeight, ItemZoomerConfig config) {
+        int modifierMask = getTooltipModifierMask(mc);
+        CachedInfoLayout cached = cachedInfoLayout;
+        if (cached != null && cached.matches(stack, maxWidth, itemVisualHeight, anchorCenterY, screenHeight,
+                config.fitItemInfoToScreen, config.minItemInfoScalePercent, modifierMask, mc.player, mc.level, mc.font)) {
+            return cached.layout();
+        }
 
+        InfoLayout layout = buildInfoLayout(mc, stack, maxWidth, itemVisualHeight, anchorCenterY, screenHeight, config);
+        cachedInfoLayout = new CachedInfoLayout(
+                stack.copy(),
+                stack.getCount(),
+                maxWidth,
+                itemVisualHeight,
+                anchorCenterY,
+                screenHeight,
+                config.fitItemInfoToScreen,
+                config.minItemInfoScalePercent,
+                modifierMask,
+                mc.player,
+                mc.level,
+                mc.font,
+                layout
+        );
+        return layout;
+    }
+
+    private static int getTooltipModifierMask(Minecraft mc) {
+        return (mc.hasShiftDown() ? 1 : 0)
+                | (mc.hasControlDown() ? 2 : 0)
+                | (mc.hasAltDown() ? 4 : 0);
+    }
+
+    private static void clearInfoLayoutCache() {
+        cachedInfoLayout = null;
+    }
+
+    private static boolean[] buildEssentialMask(ItemStack stack, List<Component> tooltip) {
+        boolean[] mask = new boolean[tooltip.size()];
+        if (tooltip.isEmpty()) {
+            return mask;
+        }
+        mask[0] = true;
+
+        ItemEnchantments enchantments = EnchantmentHelper.getEnchantmentsForCrafting(stack);
+        if (enchantments.isEmpty()) {
+            return mask;
+        }
+
+        Set<String> enchantmentNames = new HashSet<>();
+        for (Object2IntMap.Entry<Holder<Enchantment>> entry : enchantments.entrySet()) {
+            enchantmentNames.add(Enchantment.getFullname(entry.getKey(), entry.getIntValue()).getString());
+        }
+
+        for (int i = 1; i < tooltip.size(); i++) {
+            Component line = tooltip.get(i);
+            if (line != null && enchantmentNames.contains(line.getString())) {
+                mask[i] = true;
+            }
+        }
+
+        return mask;
+    }
+
+    private static InfoLayout buildInfoLayout(Minecraft mc, ItemStack stack, int maxWidth, float itemVisualHeight,
+                                              float anchorCenterY, int screenHeight, ItemZoomerConfig config) {
         Font font = mc.font;
         Item.TooltipContext tooltipContext = Item.TooltipContext.of(mc.level);
         List<Component> tooltip = stack.getTooltipLines(tooltipContext, mc.player, TooltipFlag.Default.NORMAL);
-        if (tooltip.isEmpty()) return;
+        if (tooltip.isEmpty()) {
+            return null;
+        }
+
+        boolean[] essentialMask = buildEssentialMask(stack, tooltip);
+
+        int anchorTextY = (int) (anchorCenterY + itemVisualHeight / 2.0f + TEXT_GAP);
+        int anchorAvailableHeight = Math.max(0, screenHeight - PADDING * 2 - anchorTextY);
+
+        int fullHeight = calculateTextHeight(font, tooltip, maxWidth, essentialMask, false, 1.0f);
+        if (fullHeight <= anchorAvailableHeight) {
+            return new InfoLayout(tooltip, essentialMask, false, 1.0f, fullHeight, maxWidth, false);
+        }
+
+        if (config.fitItemInfoToScreen) {
+            int groupAvailableHeight = Math.max(0, (int) (screenHeight - PADDING * 2 - itemVisualHeight - TEXT_GAP));
+            if (fullHeight <= groupAvailableHeight) {
+                return new InfoLayout(tooltip, essentialMask, false, 1.0f, fullHeight, maxWidth, true);
+            }
+
+            int minPercent = clamp(config.minItemInfoScalePercent, 25, 100);
+            if (minPercent < 100) {
+                int bestPercent = -1;
+                int bestHeight = 0;
+                int count = 95 >= minPercent ? ((95 - minPercent) / 5 + 1) : 0;
+                boolean extraMin = count == 0 || (95 - (count - 1) * 5) > minPercent;
+                int totalCandidates = count + (extraMin ? 1 : 0);
+                int lo = 0;
+                int hi = totalCandidates - 1;
+                while (lo <= hi) {
+                    int mid = (lo + hi) >>> 1;
+                    int pct = mid < count ? (95 - mid * 5) : minPercent;
+                    float candidate = pct / 100.0f;
+                    int height = calculateTextHeight(font, tooltip, maxWidth, essentialMask, false, candidate);
+                    if (height <= groupAvailableHeight) {
+                        bestPercent = pct;
+                        bestHeight = height;
+                        hi = mid - 1;
+                    } else {
+                        lo = mid + 1;
+                    }
+                }
+                if (bestPercent > 0) {
+                    return new InfoLayout(tooltip, essentialMask, false, bestPercent / 100.0f, bestHeight, maxWidth, true);
+                }
+            }
+
+            int compactHeight = calculateTextHeight(font, tooltip, maxWidth, essentialMask, true, 1.0f);
+            return new InfoLayout(tooltip, essentialMask, true, 1.0f, compactHeight, maxWidth, compactHeight > anchorAvailableHeight);
+        }
+
+        int compactHeight = calculateTextHeight(font, tooltip, maxWidth, essentialMask, true, 1.0f);
+        return new InfoLayout(tooltip, essentialMask, true, 1.0f, compactHeight, maxWidth, false);
+    }
+
+    private static void renderItemInfo(GuiGraphics graphics, Minecraft mc, InfoLayout layout,
+                                       float x, float y, int itemInfoWidth, float alpha) {
+        if (alpha <= 0 || layout == null || layout.lines().isEmpty()) {
+            return;
+        }
 
         int textAlphaInt = (int) (alpha * 255);
+        if (textAlphaInt <= 3) {
+            return;
+        }
 
-        int screenHeight = mc.getWindow().getGuiScaledHeight();
-        int availableHeight = (int) (screenHeight - y - 10);
-
-        ItemEnchantments enchantments = stack.getEnchantments();
-        int enchantmentCount = enchantments.size();
-        int essentialLines = 1 + enchantmentCount;
-
-        int maxWidth = Math.max(itemInfoWidth, 100);
-
-        int totalHeight = calculateTextHeight(font, tooltip, tooltip.size(), maxWidth);
-        boolean showExtras = totalHeight <= availableHeight;
-        int linesToRender = showExtras ? tooltip.size() : essentialLines;
+        Font font = mc.font;
+        List<Component> tooltip = layout.lines();
+        boolean[] essentialMask = layout.essentialMask();
+        boolean compactOnly = layout.compactOnly();
+        float fitScale = layout.scale();
+        int maxWidth = layout.maxWidth();
 
         float currentY = y;
-        int sourceLineIndex = 0;
 
-        for (int i = 0; i < tooltip.size() && sourceLineIndex < linesToRender; i++) {
-            Component line = tooltip.get(i);
-            String plainText = line.getString();
-
-            if (plainText.trim().isEmpty()) {
-                if (i < linesToRender) {
-                    currentY += 6;
-                }
+        for (int i = 0; i < tooltip.size(); i++) {
+            boolean essential = i < essentialMask.length && essentialMask[i];
+            if (compactOnly && !essential) {
                 continue;
             }
 
-            if (i >= essentialLines && !showExtras) {
-                break;
+            Component line = tooltip.get(i);
+            if (line == null) {
+                continue;
+            }
+            String plainText = line.getString();
+
+            if (plainText.trim().isEmpty()) {
+                if (!compactOnly) {
+                    currentY += 6.0f * fitScale;
+                }
+                continue;
             }
 
             int baseColor;
@@ -403,7 +588,7 @@ public class ZoomedItemRenderer {
             if (i == 0) {
                 baseColor = 0xFFFFFF;
                 lineScale = 1.0f;
-            } else if (i < essentialLines) {
+            } else if (essential) {
                 baseColor = 0xAAAAAA;
                 lineScale = 1.0f;
             } else {
@@ -411,52 +596,89 @@ public class ZoomedItemRenderer {
                 lineScale = 0.75f;
             }
 
+            float drawScale = lineScale * fitScale;
             int color = ARGB.color(textAlphaInt, ARGB.red(baseColor), ARGB.green(baseColor), ARGB.blue(baseColor));
-            int scaledMaxWidth = (int) (maxWidth / lineScale);
+            int scaledMaxWidth = Math.max(1, (int) (maxWidth / drawScale));
 
             List<FormattedCharSequence> wrappedLines = font.split(line, scaledMaxWidth);
 
             for (FormattedCharSequence wrappedLine : wrappedLines) {
                 int lineWidth = font.width(wrappedLine);
-                float drawX = x + (itemInfoWidth - lineWidth * lineScale) / 2;
+                float drawX = x + (itemInfoWidth - lineWidth * drawScale) / 2;
 
-                if (lineScale != 1.0f) {
+                if (drawScale != 1.0f) {
                     graphics.pose().pushMatrix();
                     graphics.pose().translate(drawX, currentY);
-                    graphics.pose().scale(lineScale, lineScale);
+                    graphics.pose().scale(drawScale, drawScale);
                     graphics.drawString(font, wrappedLine, 0, 0, color, false);
                     graphics.pose().popMatrix();
-                    currentY += (int) (10 * lineScale);
+                    currentY += 10.0f * drawScale;
                 } else {
                     graphics.drawString(font, wrappedLine, (int) drawX, (int) currentY, color, false);
-                    currentY += 10;
+                    currentY += 10.0f;
                 }
             }
-
-            sourceLineIndex++;
         }
     }
 
-    private static int calculateTextHeight(Font font, List<Component> tooltip, int maxSourceLines, int maxWidth) {
-        int height = 0;
+    private static int calculateTextHeight(Font font, List<Component> tooltip, int maxWidth, boolean[] essentialMask,
+                                           boolean compactOnly, float globalScale) {
+        float height = 0.0f;
 
-        for (int i = 0; i < Math.min(tooltip.size(), maxSourceLines); i++) {
-            Component line = tooltip.get(i);
-            String plainText = line.getString();
-
-            if (plainText.trim().isEmpty()) {
-                height += 6;
+        for (int i = 0; i < tooltip.size(); i++) {
+            boolean essential = i < essentialMask.length && essentialMask[i];
+            if (compactOnly && !essential) {
                 continue;
             }
 
-            float lineScale = (i == 0 || i < maxSourceLines) ? 1.0f : 0.75f;
-            int scaledMaxWidth = (int) (maxWidth / lineScale);
+            Component line = tooltip.get(i);
+            if (line == null) {
+                continue;
+            }
+            String plainText = line.getString();
+
+            if (plainText.trim().isEmpty()) {
+                if (!compactOnly) {
+                    height += 6.0f * globalScale;
+                }
+                continue;
+            }
+
+            float lineScale = essential ? 1.0f : 0.75f;
+            float drawScale = lineScale * globalScale;
+            int scaledMaxWidth = Math.max(1, (int) (maxWidth / drawScale));
 
             List<FormattedCharSequence> wrappedLines = font.split(line, scaledMaxWidth);
-            height += (int) (10 * lineScale) * wrappedLines.size();
+            height += 10.0f * drawScale * wrappedLines.size();
         }
 
-        return height;
+        return (int) Math.ceil(height);
+    }
+
+    private record InfoLayout(List<Component> lines, boolean[] essentialMask, boolean compactOnly, float scale,
+                              int height, int maxWidth, boolean groupCentered) {
+    }
+
+    private record CachedInfoLayout(ItemStack stack, int count, int maxWidth, float itemVisualHeight,
+                                    float anchorCenterY, int screenHeight, boolean fitItemInfoToScreen,
+                                    int minItemInfoScalePercent, int modifierMask, Object player, Object level,
+                                    Font font, InfoLayout layout) {
+        private boolean matches(ItemStack otherStack, int maxWidth, float itemVisualHeight, float anchorCenterY,
+                                int screenHeight, boolean fitItemInfoToScreen, int minItemInfoScalePercent,
+                                int modifierMask, Object player, Object level, Font font) {
+            return this.count == otherStack.getCount()
+                    && this.maxWidth == maxWidth
+                    && Float.compare(this.itemVisualHeight, itemVisualHeight) == 0
+                    && Float.compare(this.anchorCenterY, anchorCenterY) == 0
+                    && this.screenHeight == screenHeight
+                    && this.fitItemInfoToScreen == fitItemInfoToScreen
+                    && this.minItemInfoScalePercent == minItemInfoScalePercent
+                    && this.modifierMask == modifierMask
+                    && this.player == player
+                    && this.level == level
+                    && this.font == font
+                    && ItemStack.isSameItemSameComponents(this.stack, otherStack);
+        }
     }
 
     private static float easeOutCubic(float t) {
@@ -542,10 +764,12 @@ public class ZoomedItemRenderer {
     public static void cleanup() {
         animationState.reset();
         TooltipStackCapture.clear();
+        clearInfoLayoutCache();
     }
 
     public static void onScreenClose() {
         animationState.reset();
         TooltipStackCapture.clear();
+        clearInfoLayoutCache();
     }
 }

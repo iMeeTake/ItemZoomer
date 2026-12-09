@@ -5,7 +5,10 @@
   "minVersion": "0.8",
   "client": [
       "AbstractContainerScreenMixin",
+      "CreativeModeInventoryScreenAccessor",
       "ItemTooltipCaptureMixin",
+      "RecipeBookComponentAccessor",
+      "TooltipFromItemCaptureMixin",
       "EmiScreenManagerMixin",
       "JeiBookmarkOverlayMixin",
       "ReiScreenOverlayMixin",

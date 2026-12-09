@@ -1,0 +1,12 @@
+{
+    "required": true,
+    "package": "com.imeetake.itemzoomer.neoforge.mixin",
+    "compatibilityLevel": "JAVA_25",
+    "minVersion": "0.8",
+    "client": [
+        "NeoForgeItemTooltipCaptureMixin"
+    ],
+    "injectors": {
+        "defaultRequire": 1
+    }
+}

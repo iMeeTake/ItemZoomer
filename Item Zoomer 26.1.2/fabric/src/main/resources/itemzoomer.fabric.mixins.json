@@ -3,7 +3,8 @@
     "package": "com.imeetake.itemzoomer.fabric.mixin",
     "compatibilityLevel": "JAVA_25",
     "client": [
-        "GuiRendererMixin"
+        "GuiRendererMixin",
+        "KeyboardHandlerMixin"
     ],
     "injectors": {
         "defaultRequire": 1

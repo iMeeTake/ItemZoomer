@@ -1,0 +1,28 @@
+{
+    "required": true,
+    "package": "com.imeetake.itemzoomer.mixin",
+    "plugin": "com.imeetake.itemzoomer.mixin.ItemZoomerMixinPlugin",
+    "compatibilityLevel": "JAVA_25",
+    "minVersion": "0.8",
+    "client": [
+        "AbstractContainerScreenMixin",
+        "AbstractRecipeBookScreenMixin",
+        "CreativeModeInventoryScreenAccessor",
+        "RecipeBookComponentAccessor",
+        "GuiGraphicsAccessor",
+        "ItemTooltipCaptureMixin",
+        "TooltipFromItemCaptureMixin",
+        "TooltipMixin",
+        "WidgetTooltipHolderMixin",
+        "PictureInPictureRendererAccessor",
+        "PictureInPictureRendererMixin",
+        "JeiBookmarkOverlayMixin",
+        "ReiScreenOverlayMixin",
+        "ScreenMixin"
+    ],
+    "mixins": [
+    ],
+    "injectors": {
+        "defaultRequire": 1
+    }
+}

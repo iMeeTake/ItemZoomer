@@ -2,21 +2,21 @@ package com.imeetake.itemzoomer.fabric.client;
 
 import com.imeetake.itemzoomer.ItemZoomer;
 import com.imeetake.itemzoomer.config.EnumCycleProvider;
-import com.imeetake.itemzoomer.config.SliderValueTextTransformer;
 import com.imeetake.itemzoomer.config.ItemZoomerConfig;
+import com.imeetake.itemzoomer.config.SliderValueTextTransformer;
 import com.imeetake.itemzoomer.render.ZoomedItemRenderer;
 import com.mojang.blaze3d.platform.InputConstants;
-import me.shedaniel.autoconfig.annotation.ConfigEntry;
 import me.shedaniel.autoconfig.AutoConfigClient;
+import me.shedaniel.autoconfig.annotation.ConfigEntry;
 import me.shedaniel.autoconfig.gui.registry.GuiRegistry;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
-import net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents;
 import net.minecraft.client.KeyMapping;
-import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.resources.Identifier;
 import org.lwjgl.glfw.GLFW;
 
@@ -41,27 +41,11 @@ public class ItemZoomerFabricClient implements ClientModInitializer {
         ));
 
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
+            toggleKeyDown = false;
             ZoomedItemRenderer.cleanup();
         });
 
         ScreenEvents.AFTER_INIT.register((client, screen, scaledWidth, scaledHeight) -> {
-            if (screen instanceof AbstractContainerScreen<?> containerScreen) {
-                ScreenKeyboardEvents.afterKeyPress(screen).register((screen1, keyEvent) -> {
-                    if (toggleKey.matches(keyEvent)) {
-                        if (!toggleKeyDown && shouldHandleToggle(containerScreen)) {
-                            toggleKeyDown = true;
-                            ItemZoomer.toggle();
-                        }
-                    }
-                });
-
-                ScreenKeyboardEvents.afterKeyRelease(screen).register((screen1, keyEvent) -> {
-                    if (toggleKey.matches(keyEvent)) {
-                        toggleKeyDown = false;
-                    }
-                });
-            }
-
             ScreenEvents.beforeExtract(screen).register((screen1, graphics, mouseX, mouseY, delta) -> {
                 ZoomedItemRenderer.beginFrame();
             });
@@ -77,8 +61,31 @@ public class ItemZoomerFabricClient implements ClientModInitializer {
         });
     }
 
+    public static void onUnhandledScreenKeyPress(Screen screen, KeyEvent keyEvent) {
+        if (toggleKey == null || !(screen instanceof AbstractContainerScreen<?> containerScreen)) {
+            return;
+        }
+        if (toggleKey.matches(keyEvent) && matchesToggleModifier(keyEvent)) {
+            if (!toggleKeyDown && shouldHandleToggle(containerScreen)) {
+                toggleKeyDown = true;
+                ItemZoomer.toggle();
+            }
+        }
+    }
+
+    public static void onScreenKeyRelease(KeyEvent keyEvent) {
+        if (toggleKey != null && toggleKey.matches(keyEvent)) {
+            toggleKeyDown = false;
+        }
+    }
+
     private static boolean shouldHandleToggle(AbstractContainerScreen<?> screen) {
-        return !(screen.getFocused() instanceof EditBox);
+        return !ItemZoomer.isTypingInTextField(screen);
+    }
+
+    private static boolean matchesToggleModifier(KeyEvent keyEvent) {
+        boolean controlDown = keyEvent.hasControlDown() || keyEvent.hasControlDownWithQuirk();
+        return ItemZoomer.matchesToggleModifier(controlDown, keyEvent.hasAltDown(), keyEvent.hasShiftDown());
     }
 
     private static void registerConfigGui() {

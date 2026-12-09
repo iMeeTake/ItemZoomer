@@ -30,7 +30,8 @@
         ]
     },
     "mixins": [
-        "itemzoomer.mixins.json"
+        "itemzoomer.mixins.json",
+        "itemzoomer-fabric.mixins.json"
     ],
     "depends": {
         "fabricloader": ">=0.18.3",

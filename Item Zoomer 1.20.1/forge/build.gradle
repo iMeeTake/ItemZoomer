@@ -5,6 +5,7 @@ plugins {
 loom {
     forge {
         mixinConfig "itemzoomer.mixins.json"
+        mixinConfig "itemzoomer-forge.mixins.json"
     }
 }
 
